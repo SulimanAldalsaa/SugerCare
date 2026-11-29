@@ -8,10 +8,12 @@ from smtplib import SMTPException
 from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
 
 
 logger = logging.getLogger(__name__)
@@ -66,8 +68,16 @@ class VerificationCode(models.Model):
     issued = models.DateTimeField(auto_now_add=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     reset_digest = models.CharField(max_length=64, blank=True)
+    reset_issued = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["user", "purpose"]),
+            models.Index(fields=["issued"]),
+        ]
 
     @classmethod
+    @sensitive_variables("code")
     def issue_code(cls, user, purpose, target):
         """Caller holds the user's row lock through issuance and delivery."""
         now = timezone.now()
@@ -86,14 +96,17 @@ class VerificationCode(models.Model):
         if not delivered:
             logger.warning("Email backend accepted zero messages (%s)", purpose)
             return False
-        user.challenges.filter(purpose=purpose).update(digest="", reset_digest="")
+        user.challenges.filter(purpose=purpose).update(digest="", reset_digest="", reset_issued=None)
         attempt.purpose = purpose
         attempt.digest = digest(code)
         attempt.save(update_fields=["purpose", "digest"])
         return True
 
     @classmethod
+    @sensitive_variables("code")
     def consume_code(cls, user, purpose, code, *, target=None):
+        if not isinstance(code, str) or not code:
+            return None
         verification_code = cls.objects.filter(user=user, purpose=purpose).order_by("-pk").first() if user else None
         if not verification_code or not verification_code.digest or verification_code.attempts >= 5 or verification_code.issued <= timezone.now() - timedelta(minutes=10):
             return None
@@ -108,32 +121,22 @@ class VerificationCode(models.Model):
         return verification_code
 
 
-class TokenSession(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="token_sessions")
-    last_activity = models.DateTimeField(auto_now_add=True)
-    expires = models.DateTimeField()
-
-    @classmethod
-    def active(cls, user_id, session_id, *, record_activity=False):
-        user = User.objects.select_for_update().filter(pk=user_id, is_active=True, is_staff=False, is_superuser=False).first()
-        if not user:
-            return None
-        now = timezone.now()
-        session = cls.objects.filter(user=user, pk=session_id, expires__gt=now, last_activity__gt=now - timedelta(minutes=15)).first()
-        if session and record_activity:
-            session.last_activity = now
-            session.save(update_fields=["last_activity"])
-        return session
+def is_patient_active(user):
+    return user is not None and user.is_active and not user.is_staff and not user.is_superuser
 
 
-class RefreshToken(models.Model):
-    session = models.ForeignKey(TokenSession, on_delete=models.CASCADE)
-    digest = models.CharField(max_length=64, unique=True)
-    used = models.BooleanField(default=False)
+class AccountPasswordValidator:
+    """Enforce mixed character classes and a 1024-char upper bound via AUTH_PASSWORD_VALIDATORS."""
 
+    def validate(self, password, user=None):
+        if (
+            len(password) > 1024
+            or not any(c.isupper() for c in password)
+            or not any(c.islower() for c in password)
+            or not any(c.isdigit() for c in password)
+            or not any(not (c.isalnum() or c.isspace()) for c in password)
+        ):
+            raise ValidationError("كلمة المرور لا تستوفي الشروط.", code="password_complexity")
 
-class DeletedAccount(models.Model):
-    # Keep only the immutable owner identity needed to suppress a restored row.
-    owner_id = models.BigIntegerField()
-    owner_joined = models.DateTimeField()
-    deleted_at = models.DateTimeField(auto_now_add=True)
+    def get_help_text(self):
+        return "يجب أن تحتوي كلمة المرور على حرف كبير وصغير ورقم ورمز خاص (حتى 1024 محرفاً)."

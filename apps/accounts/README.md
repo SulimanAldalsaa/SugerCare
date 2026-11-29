@@ -1,31 +1,39 @@
 # حسابات SugarCare
 
-من مجلد `backend` فعّل البيئة الافتراضية، وثبّت `requirements.txt`، ثم شغّل `python manage.py migrate` و`python manage.py runserver`. يستخدم تسجيل الدخول رمز وصول قصير العمر وملف ارتباط محمياً لتجديده. يتطلب النشر HTTPS.
+من مجلد `backend` فعّل البيئة الافتراضية، وثبّت `requirements.txt`، ثم شغّل `python manage.py migrate` و`python manage.py runserver`. يستخدم تسجيل الدخول رموز JWT القياسية عبر `SimpleJWT` (`access` لمدة 5 دقائق و`refresh` لمدة 7 أيام مع التدوير التلقائي والقائمة السوداء عند التجديد أو الخروج). يتطلب النشر HTTPS.
 
 ## تجربة واجهة REST
 
-ابدأ بطلب `GET /accounts/auth/csrf`. في Postman احتفظ بملفات الارتباط من هذا الطلب، وانسخ قيمة `csrftoken` إلى ترويسة `X-CSRFToken` في طلبات الكتابة. أرسل البيانات بصيغة `application/json`.
+أرسل البيانات بصيغة `application/json`. المسارات المحمية تتطلب ترويسة `Authorization: Bearer <access>`.
 
 | الطلب | البيانات | نتيجة النجاح |
 | --- | --- | --- |
-| `POST /accounts/auth/register` | `email`، `password` | `202` قبول طلب التسجيل |
-| `POST /accounts/auth/resend-code` | `email` | `202` قبول طلب إعادة الإرسال |
-| `POST /accounts/auth/verify-email` | `email`، `otp` كسلسلة نصية | `200` تفعيل الحساب |
-| `POST /accounts/auth/login` | `email`، `password` | `201` مع `access_token` |
+| `POST /api/auth/register` | `email`، `password`، `time_zone` (اختياري) | `202` قبول طلب التسجيل |
+| `POST /api/auth/resend-code` | `email` | `202` قبول طلب إعادة الإرسال |
+| `POST /api/auth/verify-email` | `email`، `otp` | `200` تفعيل الحساب |
+| `POST /api/auth/login` | `email`، `password`، `time_zone` (اختياري) | `200` مع `access` و`refresh` |
+| `POST /api/auth/refresh` | `refresh` | `200` مع `access` و`refresh` جديدين |
+| `POST /api/auth/logout` | `refresh` | `200` إبطال رمز التحديث |
+| `POST /api/auth/password/forgot` | `email` | `202` قبول طلب الاسترجاع |
+| `POST /api/auth/password/verify-otp` | `email`، `otp` | `200` مع `reset_token` |
+| `POST /api/auth/password/reset` | `email`، `reset_token`، `new_password` | `200` تحديث كلمة المرور |
+| `GET /api/account` | Bearer | `200` بيانات الحساب |
+| `PATCH /api/account/preferences` | Bearer، `time_zone` | `200` حفظ التفضيلات |
+| `POST /api/account/email/change` | Bearer، `new_email` | `202` إرسال رمز التأكيد |
+| `POST /api/account/email/verify` | Bearer، `new_email`، `otp` | `200` تأكيد تغيير البريد |
+| `POST /api/account/password/change` | Bearer، `current_password`، `new_password` | `200` تحديث كلمة المرور |
+| `POST /api/account/deletion/request` | Bearer، `confirm: true` | `202` إرسال رمز الحذف |
+| `POST /api/account/deletion/verify` | Bearer، `otp` | `200` حذف الحساب |
 
-بعد الدخول أرسل `Authorization: Bearer <access_token>` لقراءة الحساب عبر `GET /accounts/account` أو تعديل التفضيلات عبر `PATCH /accounts/account`. لإغلاق الجلسة استخدم `DELETE /accounts/auth/logout`.
+يمكن إرسال `time_zone` عند التسجيل والدخول إذا اكتشفها المتصفح، مثل `Asia/Hebron`. عند تعذّر الاكتشاف تستمر العملية. تعديل المنطقة صراحةً عبر `PATCH /api/account/preferences` يتطلب اسماً صالحاً أو سلسلة فارغة لمسحها، وإلا يرجع خطأ `400` للحقل.
 
-تنتهي الجلسة بعد 15 دقيقة من آخر تفاعل. تجديد التوكن لا يمدّد مهلة الخمول. عند تحديث البيانات تلقائياً بالخلفية، أرسل الترويسة `X-Background-Request: 1` مع الطلب المحمي. عند فتح المستخدم الصفحة أو حفظ تعديل، أرسل الطلب كالمعتاد.
+تتطلب كلمة المرور ثمانية محارف على الأقل تتضمن حرفاً كبيراً وصغيراً ورقماً ورمزاً خاصاً، وتخضع لمدققات كلمات المرور في Django.
 
-يمكن إرسال `time_zone` عند التسجيل والدخول إذا اكتشفها المتصفح، مثل `Asia/Hebron`. عند تعذّر الاكتشاف تستمر العملية. تعديل المنطقة صراحةً عبر `PATCH /accounts/account` يتطلب اسماً صالحاً، وإلا يرجع خطأ `400` للحقل.
+تشترك أغراض الرموز الأربعة (`register`، `recover`، `email`، `delete`) في مهلة دقيقة بين طلبات الإصدار وحدّ خمس محاولات إصدار للحساب خلال ساعة، بما فيها محاولات التسليم الفاشلة. تعيد أخطاء الواجهة رمزاً ثابتاً في `code` ورسالة عربية في `message` (مع `field` عند خطأ التحقق لحقل معيّن).
 
-احتفظ بملف ارتباط الجلسة بين التسجيل والتفعيل. عند إكمال التفعيل من جلسة مختلفة، أو لحساب معلّق قديم، أرسل أيضاً كلمة المرور التي يختارها صاحب البريد مع الرمز. تتطلب كلمة المرور ثمانية محارف على الأقل تتضمن حرفاً كبيراً وصغيراً ورقماً ورمزاً خاصاً.
+## إعداد البريد والبيئة والوكيل العكسي
 
-تشترك أغراض الرموز الأربعة في مهلة دقيقة بين طلبات الإصدار وحدّ خمس محاولات إصدار للحساب خلال ساعة، بما فيها محاولات التسليم الفاشلة. تعيد أخطاء الواجهة رمزاً ثابتاً في `code` ورسالة عربية في `message`.
-
-## إعداد البريد
-
-يقرأ Django الإعدادات التالية من ملف `.env` المحلي بجانب `manage.py`. استعمل حساب إرسال تملكه. يحتفظ المشروع ببيانات الاتصال الحالية بقاعدة PostgreSQL في الملف نفسه.
+يقرأ Django الإعدادات التالية من ملف `.env` المحلي بجانب `manage.py`. استعمل حساب إرسال تملكه.
 
 ```dotenv
 EMAIL_HOST=smtp.example.org
@@ -37,19 +45,20 @@ EMAIL_HOST_PASSWORD=
 DEFAULT_FROM_EMAIL=
 ```
 
-ولّد قيمة سرية عشوائية مستقلة لكل بيئة وضعها في `ACCOUNT_SIGNING_KEY`. توجد قيمة مولّدة في بيئة التطوير الحالية. تغييرها ينهي صلاحية الرموز. تنتهي صلاحية رموز البريد بعد عشر دقائق، ويُسمح بخمس محاولات خاطئة. يعتمد تحديد معدل الطلبات العام على ذاكرة Django المؤقتة. عند تشغيل عدة عمليات اضبط مخزناً مشتركاً للذاكرة المؤقتة.
+متغيرات إضافية مهمة للإنتاج وتطبيقات الويب:
 
-## التشغيل الدوري والاستعادة
+- `ACCOUNT_SIGNING_KEY` (بحد أدنى 32 محرفاً في الإنتاج).
+- `TRUSTED_PROXY_COUNT` (مثلاً `1` خلف وكيل عكسي) و`DJANGO_SECURE_PROXY_SSL_HEADER=HTTP_X_FORWARDED_PROTO,https`.
+- `CORS_ALLOWED_ORIGINS` مفصولة بفواصل عند استضافة الواجهة على أصل مختلف (تظهر `/swagger/` و`/api/schema/` تلقائياً عند `DJANGO_DEBUG=true`).
 
-شغّل `python manage.py purge_pending_accounts` دورياً لحذف التسجيلات المعلّقة التي تجاوزت سبعة أيام. يعيد مسار التسجيل تحرير البريد المنتهي أيضاً عند محاولة التسجيل به.
+## التشغيل الدوري
 
-احتفظ بنسخة محدثة ومستقلة من سجل الحذف حتى وقت الاستعادة. لتصديره استخدم `python manage.py dumpdata accounts.deletedaccount --output deletions.json`. داخل قاعدة الاستعادة المعزولة، شغّل `python manage.py apply_account_deletions deletions.json` قبل فتحها للمستخدمين. طبّق سياسة انتهاء النسخ المتأثرة خلال 30 يوماً على مستضيف النسخ الاحتياطي.
+شغّل `python manage.py cleanup_accounts` دورياً لحذف التسجيلات المعلّقة (> 7 أيام)، ورموز التحقق القديمة (> يوم)، والرموز المنتهية في القائمة السوداء لـ `SimpleJWT` (`flushexpiredtokens`).
 
 ## الاختبار
 
-يشغّل `python manage.py test apps.accounts` اختبارات التسجيل والجلسات والاسترجاع وتغيير البريد وكلمة المرور والحذف. يستخدم Django صندوق بريد اختباري داخل الذاكرة وقاعدة اختبار منفصلة. يتطلب المشغّل الافتراضي صلاحية إنشاء قاعدة اختبار PostgreSQL أو توفير قاعدة اختبار مسبقاً.
-
+يشغّل `python manage.py test apps.accounts` الاختبارات على PostgreSQL (يتطلب صلاحية `CREATEDB` لمستخدم القاعدة). للتشغيل السريع عند عدم توفر صلاحية إنشاء قاعدة اختبار على PostgreSQL يمكن استخدام `$env:DJANGO_TEST_DB="sqlite"; python manage.py test apps.accounts` (ملاحظة: SQLite لا تختبر أقفال الصفوف `SELECT FOR UPDATE` الفعلية لـ PostgreSQL).
 
 ## النشر
 
-اضبط `DJANGO_SETTINGS_MODULE=config.production` و`DJANGO_ALLOWED_HOSTS` في بيئة تشغيل الخادم. افصل أسماء المضيفين بفواصل وشغّل `python manage.py check --deploy` بنفس الإعدادات. يتطلب هذا الوضع HTTPS. عند إنهاء TLS لدى وكيل عكسي، اضبط تمرير البروتوكول باتفاق مع إعدادات الوكيل الموثوق.
+اضبط `DJANGO_SETTINGS_MODULE=config.production` و`DJANGO_ALLOWED_HOSTS` في بيئة تشغيل الخادم. افصل أسماء المضيفين بفواصل وشغّل `python manage.py check --deploy` بنفس الإعدادات.
