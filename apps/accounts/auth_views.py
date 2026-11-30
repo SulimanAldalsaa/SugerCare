@@ -1,8 +1,7 @@
 import secrets
-from datetime import timedelta
 
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import ValidationError
@@ -10,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
 from . import serializers
-from .models import User, VerificationCode, digest
+from .models import User, VerificationCode, digest, reset_key
 from .views import (
     GENERIC, INVALID, DeliveryUnavailable, PublicAccountView, expired_pending,
     lookup_patient, replace_password,
@@ -142,9 +141,7 @@ class VerifyResetCodeView(PublicAccountView):
         if not verification_code:
             raise ValidationError(INVALID)
         grant = secrets.token_urlsafe(40)
-        verification_code.reset_digest = digest(grant)
-        verification_code.reset_issued = timezone.now()
-        verification_code.save(update_fields=["reset_digest", "reset_issued"])
+        cache.set(reset_key(user.pk), digest(grant), timeout=600)
         return Response({"message": "أدخل كلمة المرور الجديدة.", "reset_token": grant})
 
 
@@ -159,14 +156,7 @@ class ResetPasswordView(PublicAccountView):
         user = lookup_patient(serializer.validated_data["email"])
         reset_token = serializer.validated_data["reset_token"]
         new_password = serializer.validated_data["new_password"]
-        if (
-            not user
-            or not user.is_active
-            or not user.challenges.filter(
-                purpose="recover",
-                reset_digest=digest(reset_token),
-                reset_issued__gt=timezone.now() - timedelta(minutes=10),
-            ).exists()
-        ):
+        expected = cache.get(reset_key(user.pk)) if user and user.is_active else None
+        if not isinstance(expected, str) or not secrets.compare_digest(expected, digest(reset_token)):
             raise ValidationError(INVALID)
         return replace_password(user, new_password)

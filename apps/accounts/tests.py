@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import User, VerificationCode, digest
+from .models import User, VerificationCode, digest, reset_key
 
 
 class AccountTests(TestCase):
@@ -178,18 +178,37 @@ class AccountTests(TestCase):
     def test_reset_token_expiry_measured_from_verification(self):
         self.activate()
         self.api("auth/password/forgot", {"email": self.email})
-        challenge = User.objects.get().challenges.filter(purpose="recover").get()
+        user = User.objects.get()
+        challenge = user.challenges.filter(purpose="recover").get()
         challenge.issued = timezone.now() - timedelta(minutes=9)
         challenge.save(update_fields=["issued"])
         grant = self.api("auth/password/verify-otp", {"email": self.email, "otp": self.code()}).json()["reset_token"]
-        challenge.refresh_from_db()
-        self.assertIsNotNone(challenge.reset_issued)
-        # Even though original OTP is >10m old, grant remains valid within 10m of verification.
+        self.assertEqual(cache.get(reset_key(user.pk)), digest(grant))
+        # Even though original OTP is >10m old, grant remains valid independently until cache expiry.
         challenge.issued = timezone.now() - timedelta(minutes=15)
         challenge.save(update_fields=["issued"])
         self.assertEqual(
             self.api("auth/password/reset", {"email": self.email, "reset_token": grant, "new_password": "ValidReset!9"}).status_code,
             200,
+        )
+        self.assertIsNone(cache.get(reset_key(user.pk)))
+        # Issuing a newer recover OTP invalidates an unused prior grant.
+        user.challenges.update(issued=timezone.now() - timedelta(minutes=2))
+        self.api("auth/password/forgot", {"email": self.email})
+        prior_grant = self.api("auth/password/verify-otp", {"email": self.email, "otp": self.code()}).json()["reset_token"]
+        user.challenges.update(issued=timezone.now() - timedelta(minutes=2))
+        self.api("auth/password/forgot", {"email": self.email})
+        self.assertIsNone(cache.get(reset_key(user.pk)))
+        self.assertEqual(
+            self.api("auth/password/reset", {"email": self.email, "reset_token": prior_grant, "new_password": "ValidReset!10"}).status_code,
+            400,
+        )
+        # Expired or evicted cache entry rejects password reset.
+        expiring_grant = self.api("auth/password/verify-otp", {"email": self.email, "otp": self.code()}).json()["reset_token"]
+        cache.delete(reset_key(user.pk))
+        self.assertEqual(
+            self.api("auth/password/reset", {"email": self.email, "reset_token": expiring_grant, "new_password": "ValidReset!10"}).status_code,
+            400,
         )
 
     def test_otp_limits_and_expiry(self):

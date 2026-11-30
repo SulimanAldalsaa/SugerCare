@@ -1,6 +1,7 @@
 import logging
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -13,7 +14,7 @@ from rest_framework.views import APIView, exception_handler
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from .middleware import ERRORS
-from .models import User, is_patient_active
+from .models import User, is_patient_active, reset_key
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +114,8 @@ def replace_password(user, password):
     user.set_password(password)
     user.failed_logins, user.locked_until = 0, None
     user.save(update_fields=["password", "failed_logins", "locked_until"])
-    user.challenges.all().update(digest="", reset_digest="", reset_issued=None)
+    user.challenges.all().update(digest="")
     revoke_user_tokens(user)
+    cache.delete(reset_key(user.pk))
     logger.info("Password updated and tokens revoked for user_id=%s", user.pk)
     return Response({"message": "تم تحديث كلمة المرور. سجّل الدخول من جديد."})

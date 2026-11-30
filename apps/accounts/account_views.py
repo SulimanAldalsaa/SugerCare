@@ -1,5 +1,6 @@
 import logging
 
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.views.decorators.debug import sensitive_variables
 from drf_spectacular.utils import extend_schema
@@ -7,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from . import serializers
-from .models import User, VerificationCode
+from .models import User, VerificationCode, reset_key
 from .views import (
     GENERIC, INVALID, DeliveryUnavailable, PatientAccountView, RateLimited,
     expired_pending, locked_patient, replace_password, revoke_user_tokens,
@@ -31,9 +32,8 @@ class AccountPreferencesView(PatientAccountView):
         serializer = serializers.PreferencesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if "time_zone" in serializer.validated_data:
-            user = locked_patient(request)
-            user.time_zone = serializer.validated_data["time_zone"]
-            user.save(update_fields=["time_zone"])
+            request.user.time_zone = serializer.validated_data["time_zone"]
+            request.user.save(update_fields=["time_zone"])
         return Response({"message": "تم حفظ التفضيلات."})
 
 
@@ -49,8 +49,10 @@ class DeleteAccountView(PatientAccountView):
         if not VerificationCode.consume_code(user, "delete", serializer.validated_data["otp"]):
             raise ValidationError({"otp": INVALID})
         revoke_user_tokens(user)
-        logger.info("Account deleted for user_id=%s", user.pk)
+        user_id = user.pk
+        logger.info("Account deleted for user_id=%s", user_id)
         user.delete()
+        cache.delete(reset_key(user_id))
         return Response({"message": "تم حذف حسابك وبياناته."})
 
 
@@ -92,8 +94,9 @@ class ConfirmEmailView(PatientAccountView):
                 user.save(update_fields=["email"])
         except IntegrityError:
             raise ValidationError({"new_email": INVALID})
-        user.challenges.all().update(digest="", reset_digest="", reset_issued=None)
+        user.challenges.all().update(digest="")
         revoke_user_tokens(user)
+        cache.delete(reset_key(user.pk))
         logger.info("Email changed and tokens revoked for user_id=%s", user.pk)
         return Response({"message": "تم تغيير البريد. سجّل الدخول من جديد."})
 

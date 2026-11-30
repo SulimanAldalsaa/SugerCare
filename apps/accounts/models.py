@@ -8,6 +8,7 @@ from smtplib import SMTPException
 from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import models
@@ -21,6 +22,10 @@ logger = logging.getLogger(__name__)
 
 def digest(value):
     return hmac.new(settings.ACCOUNT_SIGNING_KEY.encode(), value.encode(), hashlib.sha256).hexdigest()
+
+
+def reset_key(user_id):
+    return f"accounts:reset:{user_id}"
 
 
 class UserManager(BaseUserManager):
@@ -67,8 +72,6 @@ class VerificationCode(models.Model):
     digest = models.CharField(max_length=128)
     issued = models.DateTimeField(auto_now_add=True)
     attempts = models.PositiveSmallIntegerField(default=0)
-    reset_digest = models.CharField(max_length=64, blank=True)
-    reset_issued = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         indexes = [
@@ -96,7 +99,9 @@ class VerificationCode(models.Model):
         if not delivered:
             logger.warning("Email backend accepted zero messages (%s)", purpose)
             return False
-        user.challenges.filter(purpose=purpose).update(digest="", reset_digest="", reset_issued=None)
+        user.challenges.filter(purpose=purpose).update(digest="")
+        if purpose == "recover":
+            cache.delete(reset_key(user.pk))
         attempt.purpose = purpose
         attempt.digest = digest(code)
         attempt.save(update_fields=["purpose", "digest"])
