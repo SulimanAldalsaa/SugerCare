@@ -16,7 +16,6 @@ DEBUG = os.getenv("DJANGO_DEBUG", "false").lower() == "true"
 
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",") if host.strip()]
 CORS_ALLOWED_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if origin.strip()]
-CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -35,6 +34,26 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    "DEFAULT_THROTTLE_CLASSES": (
+        "apps.accounts.throttling.HashedAnonRateThrottle",
+        "apps.accounts.throttling.PatientUserRateThrottle",
+        "apps.accounts.throttling.HashedScopedRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "60/min",
+        "user": "120/min",
+        "login": "10/min",
+        "register": "10/min",
+        "resend": "5/min",
+        "verify": "10/min",
+        "recover": "5/min",
+        "password_reset": "10/min",
+        "refresh": "30/min",
+        "logout": "20/min",
+        "email_change": "5/min",
+        "password_change": "5/min",
+        "account_delete": "5/min",
+    },
     "DEFAULT_RENDERER_CLASSES": (
         "rest_framework.renderers.JSONRenderer",
     ),
@@ -91,6 +110,12 @@ else:
             "CONN_HEALTH_CHECKS": True,
         }
     }
+
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+if "test" in sys.argv or not REDIS_URL:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

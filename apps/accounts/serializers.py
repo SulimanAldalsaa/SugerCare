@@ -72,13 +72,6 @@ class StrongPasswordField(serializers.CharField):
         super().__init__(**kwargs)
 
 
-class AccountSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = User
-        fields = ("email", "time_zone")
-        read_only_fields = fields
-
-
 class MessageSerializer(serializers.Serializer):
     message = serializers.CharField()
 

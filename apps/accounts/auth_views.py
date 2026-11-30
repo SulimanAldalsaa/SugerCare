@@ -12,13 +12,9 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from . import serializers
 from .models import User, VerificationCode, digest
 from .views import (
-    GENERIC, INVALID, DeliveryUnavailable, PublicAccountView, lookup_patient,
-    replace_password,
+    GENERIC, INVALID, DeliveryUnavailable, PublicAccountView, expired_pending,
+    lookup_patient, replace_password,
 )
-
-
-def expired_pending(user):
-    return bool(user and user.pending_registration and user.date_joined <= timezone.now() - timedelta(days=7))
 
 
 class RegisterView(PublicAccountView):
@@ -153,7 +149,7 @@ class VerifyResetCodeView(PublicAccountView):
 
 
 class ResetPasswordView(PublicAccountView):
-    throttle_scope = "recover"
+    throttle_scope = "password_reset"
 
     @extend_schema(request=serializers.ResetPasswordSerializer, responses={200: serializers.MessageSerializer})
     @sensitive_variables("reset_token", "new_password")

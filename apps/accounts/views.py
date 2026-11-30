@@ -1,6 +1,6 @@
 import logging
+from datetime import timedelta
 
-from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -9,12 +9,11 @@ from django.views.decorators.debug import sensitive_variables
 from rest_framework.exceptions import APIException, AuthenticationFailed, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView, exception_handler
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from .middleware import ERRORS
-from .models import User, digest, is_patient_active
+from .models import User, is_patient_active
 
 logger = logging.getLogger(__name__)
 
@@ -72,22 +71,6 @@ class IsPatient(IsAuthenticated):
         return super().has_permission(request, view) and is_patient_active(request.user)
 
 
-class PublicRequestThrottle(BaseThrottle):
-    """Per-scope per-minute IP rate limiter backed by Django cache and DRF NUM_PROXIES."""
-
-    scope_limits = {"login": 30, "register": 30, "recover": 30, "verify": 30}
-    default_limit = 60
-
-    def allow_request(self, request, view):
-        scope = getattr(view, "throttle_scope", "public")
-        limit = self.scope_limits.get(scope, self.default_limit)
-        minute = int(timezone.now().timestamp()) // 60
-        ident = self.get_ident(request) or ""
-        key = f"accounts:{scope}:{minute}:{digest(ident)}"
-        cache.add(key, 0, timeout=65)
-        return cache.incr(key) <= limit
-
-
 @method_decorator([never_cache, transaction.atomic], name="dispatch")
 class AccountAPIView(APIView):
     http_method_names = ["get", "post", "patch"]
@@ -96,7 +79,6 @@ class AccountAPIView(APIView):
 class PublicAccountView(AccountAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = [PublicRequestThrottle]
 
     def get_authenticate_header(self, request):
         return 'Bearer realm="api"'
@@ -110,6 +92,10 @@ def lookup_patient(email):
     if not email:
         return None
     return User.objects.select_for_update().filter(email__iexact=email, is_staff=False, is_superuser=False).first()
+
+
+def expired_pending(user):
+    return bool(user and user.pending_registration and user.date_joined <= timezone.now() - timedelta(days=7))
 
 
 def locked_patient(request):

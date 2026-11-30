@@ -21,17 +21,37 @@
         "retries": 20
       }
     },
+    "redis": {
+      "image": "redis:8-alpine",
+      "volumes": [
+        "redis_data:/data"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "redis-cli",
+          "ping"
+        ],
+        "interval": "5s",
+        "timeout": "5s",
+        "retries": 20
+      }
+    },
     "web": {
       "build": ".",
       "env_file": ".env",
       "environment": {
         "DB_HOST": "db",
         "DB_PORT": "5432",
+        "REDIS_URL": "redis://redis:6379/1",
         "DJANGO_DEBUG": "true",
         "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1"
       },
       "depends_on": {
         "db": {
+          "condition": "service_healthy"
+        },
+        "redis": {
           "condition": "service_healthy"
         }
       },
@@ -50,6 +70,7 @@
     }
   },
   "volumes": {
-    "postgres_data": {}
+    "postgres_data": {},
+    "redis_data": {}
   }
 }

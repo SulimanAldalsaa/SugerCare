@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import User, VerificationCode
+from .models import User, VerificationCode, digest
 
 
 class AccountTests(TestCase):
@@ -193,23 +193,27 @@ class AccountTests(TestCase):
         )
 
     def test_otp_limits_and_expiry(self):
-        self.register()
-        user = User.objects.get()
-        first = self.code()
-        self.api("auth/resend-code", {"email": self.email})
-        self.assertEqual(len(mail.outbox), 1)
-        # Empty or malformed OTP does not consume attempts.
-        self.assertEqual(self.api("auth/verify-email", {"email": self.email, "otp": ""}).status_code, 400)
-        self.assertEqual(user.challenges.get().attempts, 0)
-        for _ in range(5):
-            self.api("auth/verify-email", {"email": self.email, "otp": "000000"})
-        self.assertEqual(self.api("auth/verify-email", {"email": self.email, "otp": first}).status_code, 400)
-        for _ in range(5):
-            user.challenges.update(issued=timezone.now() - timedelta(minutes=2))
+        base_time = 1_700_000_000.0
+        with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=base_time):
+            self.register()
+            user = User.objects.get()
+            first = self.code()
             self.api("auth/resend-code", {"email": self.email})
+            self.assertEqual(len(mail.outbox), 1)
+            # Empty or malformed OTP does not consume attempts.
+            self.assertEqual(self.api("auth/verify-email", {"email": self.email, "otp": ""}).status_code, 400)
+            self.assertEqual(user.challenges.get().attempts, 0)
+            for _ in range(5):
+                self.api("auth/verify-email", {"email": self.email, "otp": "000000"})
+            self.assertEqual(self.api("auth/verify-email", {"email": self.email, "otp": first}).status_code, 400)
+        for step in range(1, 6):
+            user.challenges.update(issued=timezone.now() - timedelta(minutes=2))
+            with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=base_time + step * 120):
+                self.api("auth/resend-code", {"email": self.email})
         self.assertEqual(len(mail.outbox), 5)
         user.challenges.update(issued=timezone.now() - timedelta(minutes=10))
-        self.assertEqual(self.api("auth/verify-email", {"email": self.email, "otp": self.code()}).status_code, 400)
+        with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=base_time + 720):
+            self.assertEqual(self.api("auth/verify-email", {"email": self.email, "otp": self.code()}).status_code, 400)
 
     def test_refresh_rotation_and_reuse_rejected(self):
         self.activate()
@@ -313,18 +317,25 @@ class AccountTests(TestCase):
             self.assertEqual(response.json()["code"], "invalid_request")
         self.assertEqual(self.client.post("/api/auth/refresh", data="", content_type="application/json").status_code, 400)
         cache.clear()
-        with patch("apps.accounts.views.timezone.now", return_value=timezone.now()):
-            for _ in range(60):
+        burst_time = 1_700_000_059.0
+        with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=burst_time):
+            for _ in range(5):
                 self.assertEqual(self.api("auth/resend-code", {"email": self.email}).status_code, 202)
             response = self.api("auth/resend-code", {"email": self.email})
         self.assertEqual(response.status_code, 429)
         self.assertEqual(response.json()["code"], "rate_limited")
+        self.assertIn("Retry-After", response)
+        # Crossing the calendar minute boundary does not reset DRF's sliding window.
+        with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=burst_time + 2):
+            self.assertEqual(self.api("auth/resend-code", {"email": self.email}).status_code, 429)
+        with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=burst_time + 61):
+            self.assertEqual(self.api("auth/resend-code", {"email": self.email}).status_code, 202)
 
     @override_settings(REST_FRAMEWORK={**settings.REST_FRAMEWORK, "NUM_PROXIES": 1})
     def test_proxy_client_ip_and_scoped_throttling(self):
-        now = timezone.now()
-        with patch("apps.accounts.views.timezone.now", return_value=now):
-            for idx in range(30):
+        now = 1_700_000_000.0
+        with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=now):
+            for idx in range(10):
                 resp = self.api(
                     "auth/login",
                     {"email": self.email, "password": "bad"},
@@ -337,6 +348,9 @@ class AccountTests(TestCase):
                 headers={"X-Forwarded-For": "9.9.9.99, 198.51.100.10"},
             )
             self.assertEqual(blocked.status_code, 429)
+            self.assertIn("Retry-After", blocked)
+            self.assertIsNotNone(cache.get(f"throttle_login_{digest('198.51.100.10')}"))
+            self.assertIsNone(cache.get("throttle_login_198.51.100.10"))
             # Different IP behind same proxy is unaffected, and different scope is unaffected.
             other_ip = self.api(
                 "auth/login",
@@ -352,6 +366,34 @@ class AccountTests(TestCase):
                 ).status_code,
                 401,
             )
+
+    def test_authenticated_user_and_password_change_throttling(self):
+        self.activate()
+        now = 1_700_000_000.0
+        with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=now):
+            for _ in range(5):
+                resp = self.api("account/password/change", {"current_password": "wrong", "new_password": "Changed!123"})
+                self.assertEqual(resp.status_code, 400)
+            blocked = self.api(
+                "account/password/change",
+                {"current_password": "wrong", "new_password": "Changed!123"},
+                headers={"X-Forwarded-For": "203.0.113.9"},
+            )
+            self.assertEqual(blocked.status_code, 429)
+            self.assertEqual(blocked.json()["code"], "rate_limited")
+            self.assertIn("Retry-After", blocked)
+            self.assertEqual(self.api("account", method="get").status_code, 200)
+        with override_settings(
+            REST_FRAMEWORK={
+                **settings.REST_FRAMEWORK,
+                "DEFAULT_THROTTLE_RATES": {**settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], "user": "2/min"},
+            }
+        ):
+            cache.clear()
+            with patch("rest_framework.throttling.SimpleRateThrottle.timer", return_value=now):
+                self.assertEqual(self.api("account", method="get").status_code, 200)
+                self.assertEqual(self.api("account", method="get").status_code, 200)
+                self.assertEqual(self.api("account", method="get").status_code, 429)
 
     @override_settings(CORS_ALLOWED_ORIGINS=["https://app.sugarcare.example"])
     def test_cors_preflight_and_allowlist(self):
@@ -413,7 +455,6 @@ class AccountTests(TestCase):
 
         schema = SchemaGenerator().get_schema(request=None, public=True)
         paths = schema["paths"]
-        self.assertNotIn("/api/auth/csrf", paths)
         self.assertIn("/api/auth/login", paths)
         self.assertIn("/api/auth/refresh", paths)
         self.assertIn("/api/account/preferences", paths)

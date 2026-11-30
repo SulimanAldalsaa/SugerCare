@@ -7,11 +7,10 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from . import serializers
-from .auth_views import expired_pending
 from .models import User, VerificationCode
 from .views import (
     GENERIC, INVALID, DeliveryUnavailable, PatientAccountView, RateLimited,
-    locked_patient, replace_password, revoke_user_tokens,
+    expired_pending, locked_patient, replace_password, revoke_user_tokens,
 )
 
 logger = logging.getLogger(__name__)
@@ -20,7 +19,10 @@ logger = logging.getLogger(__name__)
 class AccountDetailView(PatientAccountView):
     @extend_schema(responses={200: serializers.AccountDetailSerializer})
     def get(self, request):
-        return Response({"message": "إعدادات الحساب", **serializers.AccountSerializer(request.user).data})
+        data = serializers.AccountDetailSerializer(
+            {"message": "إعدادات الحساب", "email": request.user.email, "time_zone": request.user.time_zone}
+        ).data
+        return Response(data)
 
 
 class AccountPreferencesView(PatientAccountView):
@@ -36,6 +38,8 @@ class AccountPreferencesView(PatientAccountView):
 
 
 class DeleteAccountView(PatientAccountView):
+    throttle_scope = "verify"
+
     @extend_schema(request=serializers.AccountDeleteSerializer, responses={200: serializers.MessageSerializer})
     @sensitive_variables("otp")
     def post(self, request):
@@ -51,6 +55,8 @@ class DeleteAccountView(PatientAccountView):
 
 
 class ChangeEmailView(PatientAccountView):
+    throttle_scope = "email_change"
+
     @extend_schema(request=serializers.ChangeEmailSerializer, responses={202: serializers.MessageSerializer})
     def post(self, request):
         serializer = serializers.ChangeEmailSerializer(data=request.data)
@@ -67,6 +73,8 @@ class ChangeEmailView(PatientAccountView):
 
 
 class ConfirmEmailView(PatientAccountView):
+    throttle_scope = "verify"
+
     @extend_schema(request=serializers.ConfirmEmailSerializer, responses={200: serializers.MessageSerializer})
     @sensitive_variables("otp")
     def post(self, request):
@@ -91,6 +99,8 @@ class ConfirmEmailView(PatientAccountView):
 
 
 class ChangePasswordView(PatientAccountView):
+    throttle_scope = "password_change"
+
     @extend_schema(request=serializers.ChangePasswordSerializer, responses={200: serializers.MessageSerializer})
     @sensitive_variables("current_password", "new_password")
     def post(self, request):
@@ -106,6 +116,7 @@ class ChangePasswordView(PatientAccountView):
 
 
 class RequestDeletionCodeView(PatientAccountView):
+    throttle_scope = "account_delete"
     @extend_schema(request=serializers.RequestDeletionSerializer, responses={202: serializers.MessageSerializer})
     def post(self, request):
         serializer = serializers.RequestDeletionSerializer(data=request.data)
