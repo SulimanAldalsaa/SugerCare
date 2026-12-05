@@ -5,6 +5,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 urlpatterns = [
     path("api/", include("apps.accounts.urls")),
     path("api/", include("apps.profile.urls")),
+    path("api/", include("apps.glucose.urls")),
 ]
 
 if settings.DEBUG:

@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "apps.accounts",
     "apps.profile",
+    "apps.glucose",
 ]
 
 REST_FRAMEWORK = {
@@ -71,6 +72,9 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Authentication and patient account management API for SugarCare.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "GlucoseUnitEnum": "apps.glucose.models.GlucoseUnit.choices",
+    },
 }
 
 SIMPLE_JWT = {
@@ -154,5 +158,6 @@ LOGGING = {
         "django": {"handlers": ["console"], "level": "WARNING"},
         "apps.accounts": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "apps.profile": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "apps.glucose": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
