@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     "apps.accounts",
+    "apps.profile",
 ]
 
 REST_FRAMEWORK = {
@@ -152,5 +153,6 @@ LOGGING = {
     "loggers": {
         "django": {"handlers": ["console"], "level": "WARNING"},
         "apps.accounts": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "apps.profile": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }

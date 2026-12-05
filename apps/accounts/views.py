@@ -34,6 +34,18 @@ class RateLimited(APIException):
     default_code = "rate_limited"
 
 
+class ResourceNotFound(APIException):
+    status_code = 404
+    default_detail = "العنصر المطلوب غير موجود."
+    default_code = "not_found"
+
+
+class ResourceConflict(APIException):
+    status_code = 409
+    default_detail = "تعارض في حالة الطلب."
+    default_code = "conflict"
+
+
 def _first_error(detail):
     if isinstance(detail, dict):
         field, item = next(iter(detail.items()))
@@ -56,8 +68,10 @@ def api_exception_handler(exc, context):
             payload["field"] = field
         response.data = payload
         return response
-    if isinstance(exc, (DeliveryUnavailable, RateLimited)):
-        response.data = {"code": exc.default_code, "message": str(exc.detail)}
+    if isinstance(exc, (DeliveryUnavailable, RateLimited, ResourceNotFound, ResourceConflict)):
+        raw_code = exc.get_codes()
+        code = raw_code if isinstance(raw_code, str) else exc.default_code
+        response.data = {"code": code, "message": str(exc.detail)}
         return response
     if isinstance(exc, AuthenticationFailed) and exc.get_codes() == "invalid_credentials":
         response.data = {"code": "unauthorized", "message": str(exc.detail)}
