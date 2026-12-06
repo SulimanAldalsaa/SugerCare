@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.profile",
     "apps.glucose",
+    "apps.dashboard",
 ]
 
 REST_FRAMEWORK = {
@@ -159,5 +160,6 @@ LOGGING = {
         "apps.accounts": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "apps.profile": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "apps.glucose": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "apps.dashboard": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }

@@ -8,9 +8,15 @@ from rest_framework.exceptions import ValidationError
 
 from apps.common import patient_zone
 
-from .models import GlucoseUnit
+from .models import GlucosePreference, GlucoseUnit
 
 CONVERSION_FACTOR = Decimal("18.0182")
+
+
+def preferred_unit_for(user) -> str | None:
+    """Return the patient's chosen display unit or None when still unset."""
+    pref = GlucosePreference.objects.filter(account=user).only("preferred_unit").first()
+    return pref.preferred_unit if pref else None
 
 
 def convert_glucose_raw(value: Decimal, from_unit: str, to_unit: str) -> Decimal:

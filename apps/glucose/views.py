@@ -9,13 +9,9 @@ from apps.accounts.views import PatientAccountView, ResourceConflict, ResourceNo
 
 from . import serializers
 from .models import BloodGlucoseMeasurement, GlucosePreference
+from .services import preferred_unit_for
 
 logger = logging.getLogger(__name__)
-
-
-def _preferred_unit_for(user):
-    pref = GlucosePreference.objects.filter(account=user).only("preferred_unit").first()
-    return pref.preferred_unit if pref else None
 
 
 def _ensure_no_unconfirmed_duplicate(*, user, value, entered_unit, context, event_time_utc, confirm_duplicate, exclude_pk=None):
@@ -64,7 +60,7 @@ class GlucosePreferenceView(PatientAccountView):
 
     @extend_schema(responses={200: serializers.GlucosePreferenceReadSerializer})
     def get(self, request):
-        return Response({"message": "إعدادات وحدة السكر", "preferred_unit": _preferred_unit_for(request.user)})
+        return Response({"message": "إعدادات وحدة السكر", "preferred_unit": preferred_unit_for(request.user)})
 
     @extend_schema(request=serializers.GlucosePreferenceSerializer, responses={200: serializers.GlucosePreferenceReadSerializer})
     def patch(self, request):
@@ -84,7 +80,7 @@ class GlucoseListCreateView(PatientAccountView):
 
     @extend_schema(operation_id="glucose_list", responses={200: serializers.GlucosePaginatedListSerializer})
     def get(self, request):
-        preferred_unit = _preferred_unit_for(request.user)
+        preferred_unit = preferred_unit_for(request.user)
         queryset = BloodGlucoseMeasurement.objects.filter(account=request.user).order_by("-event_time_utc", "-id")
         paginator = GlucosePagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
@@ -113,7 +109,7 @@ class GlucoseListCreateView(PatientAccountView):
         logger.info("Glucose measurement created for user_id=%s measurement_id=%s", user.pk, measurement.pk)
         detail = serializers.GlucoseMeasurementDetailSerializer(
             measurement,
-            context={"request": request, "preferred_unit": _preferred_unit_for(user)},
+            context={"request": request, "preferred_unit": preferred_unit_for(user)},
         ).data
         return Response({"message": "تم تسجيل قياس السكر.", "measurement": detail}, status=201)
 
@@ -128,7 +124,7 @@ class GlucoseDetailView(PatientAccountView):
             raise ResourceNotFound("قياس السكر غير موجود.")
         detail = serializers.GlucoseMeasurementDetailSerializer(
             measurement,
-            context={"request": request, "preferred_unit": _preferred_unit_for(request.user)},
+            context={"request": request, "preferred_unit": preferred_unit_for(request.user)},
         ).data
         return Response({"message": "تفاصيل قياس السكر", "measurement": detail})
 
@@ -159,7 +155,7 @@ class GlucoseDetailView(PatientAccountView):
         logger.info("Glucose measurement updated for user_id=%s measurement_id=%s", user.pk, measurement.pk)
         detail = serializers.GlucoseMeasurementDetailSerializer(
             measurement,
-            context={"request": request, "preferred_unit": _preferred_unit_for(user)},
+            context={"request": request, "preferred_unit": preferred_unit_for(user)},
         ).data
         return Response({"message": "تم تحديث قياس السكر.", "measurement": detail})
 
