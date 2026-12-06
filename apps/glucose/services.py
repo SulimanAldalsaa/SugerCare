@@ -1,5 +1,6 @@
+import calendar
 import re
-from datetime import datetime, timedelta, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.utils import timezone
@@ -40,6 +41,36 @@ def format_glucose_value(value: Decimal, from_unit: str, to_unit: str) -> str:
     """Convert and round a stored reading for display in the target unit."""
     converted = convert_glucose_raw(value, from_unit, to_unit)
     return f"{round_glucose_for_display(converted, to_unit):f}"
+
+
+def compute_glucose_mean(measurements, target_unit: str | None) -> str | None:
+    """Compute mixed-unit arithmetic mean without intermediate rounding, rounded Half Up once."""
+    if not measurements or not target_unit:
+        return None
+    raw_values = [convert_glucose_raw(item.value, item.entered_unit, target_unit) for item in measurements]
+    raw_mean = sum(raw_values) / Decimal(len(raw_values))
+    return f"{round_glucose_for_display(raw_mean, target_unit):f}"
+
+
+def add_calendar_months(start: date, months: int) -> date:
+    """Add calendar months clamping end-of-month days to the target month's length."""
+    month_index = (start.month - 1) + months
+    year = start.year + month_index // 12
+    month = (month_index % 12) + 1
+    day = min(start.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def local_date_range_to_utc(start_date: date, end_date: date, user) -> tuple[datetime, datetime]:
+    """Convert inclusive patient-local dates [start_date, end_date] to half-open UTC [start, end)."""
+    tz = patient_zone(user) or dt_timezone.utc
+    next_day = end_date + timedelta(days=1)
+    local_start = datetime(start_date.year, start_date.month, start_date.day, 0, 0, 0)
+    local_end = datetime(next_day.year, next_day.month, next_day.day, 0, 0, 0)
+    return (
+        local_start.replace(tzinfo=tz, fold=0).astimezone(dt_timezone.utc),
+        local_end.replace(tzinfo=tz, fold=0).astimezone(dt_timezone.utc),
+    )
 
 
 def parse_utc_offset(offset_value):

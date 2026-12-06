@@ -1,8 +1,6 @@
-from decimal import Decimal
-
 from apps.glucose.models import BloodGlucoseMeasurement
 from apps.glucose.serializers import GlucoseMeasurementDetailSerializer
-from apps.glucose.services import convert_glucose_raw, preferred_unit_for, round_glucose_for_display
+from apps.glucose.services import compute_glucose_mean, preferred_unit_for
 
 EMPTY_DASHBOARD_MESSAGE = "لا توجد قراءات سكر مسجلة بعد."
 
@@ -25,14 +23,8 @@ def build_dashboard_payload(user, request=None) -> dict:
     ctx = {"request": request, "preferred_unit": preferred_unit}
     serialized_recent = GlucoseMeasurementDetailSerializer(recent, many=True, context=ctx).data
 
-    mean_value = None
-    trend = None
-    if preferred_unit:
-        raw_values = [convert_glucose_raw(item.value, item.entered_unit, preferred_unit) for item in recent]
-        raw_mean = sum(raw_values) / Decimal(len(raw_values))
-        mean_value = f"{round_glucose_for_display(raw_mean, preferred_unit):f}"
-        if len(recent) >= 2:
-            trend = list(reversed(serialized_recent))
+    mean_value = compute_glucose_mean(recent, preferred_unit)
+    trend = list(reversed(serialized_recent)) if preferred_unit and len(recent) >= 2 else None
 
     return {
         "message": "لوحة المتابعة",

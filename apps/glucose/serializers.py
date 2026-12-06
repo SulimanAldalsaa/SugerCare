@@ -110,10 +110,77 @@ class GlucoseMessageSerializer(serializers.Serializer):
 class GlucosePaginatedListSerializer(serializers.Serializer):
     message = serializers.CharField()
     preferred_unit = serializers.ChoiceField(choices=GlucoseUnit.choices, allow_null=True)
+    empty_state = serializers.CharField(allow_null=True)
     count = serializers.IntegerField()
     next = serializers.CharField(allow_null=True)
     previous = serializers.CharField(allow_null=True)
     results = GlucoseMeasurementDetailSerializer(many=True)
+
+
+class GlucoseHistoryFilterSerializer(serializers.Serializer):
+    """Query parameter validation for FR-043 history filtering (local dates and context only)."""
+
+    ALLOWED_QUERY_PARAMS = frozenset({"start_date", "end_date", "context", "page", "page_size"})
+
+    start_date = serializers.DateField(
+        required=False,
+        error_messages={
+            "null": "تاريخ البداية غير صالح.",
+            "invalid": "أدخل تاريخ البداية بصيغة YYYY-MM-DD.",
+        },
+    )
+    end_date = serializers.DateField(
+        required=False,
+        error_messages={
+            "null": "تاريخ النهاية غير صالح.",
+            "invalid": "أدخل تاريخ النهاية بصيغة YYYY-MM-DD.",
+        },
+    )
+    context = serializers.ChoiceField(
+        required=False,
+        choices=MeasurementContext.choices,
+        error_messages={
+            "null": "سياق القياس غير صالح.",
+            "invalid_choice": "سياق القياس غير مدعوم؛ القيم المسموحة هي fasting وbefore-meal وafter-meal.",
+        },
+    )
+
+    def validate(self, attrs):
+        raw_params = self.context.get("raw_query_params")
+        if raw_params is not None:
+            for key in raw_params.keys():
+                if key not in self.ALLOWED_QUERY_PARAMS:
+                    raise serializers.ValidationError(
+                        {key: "معامل التصفية غير مدعوم؛ يُسمح فقط بنطاق التاريخ وسياق القياس."}
+                    )
+                if key in ("start_date", "end_date", "context"):
+                    values = raw_params.getlist(key)
+                    if len(values) > 1:
+                        raise serializers.ValidationError({key: "لا يمكن تكرار معامل التصفية."})
+                    if not values[0].strip():
+                        labels = {
+                            "start_date": "تاريخ البداية",
+                            "end_date": "تاريخ النهاية",
+                            "context": "سياق القياس",
+                        }
+                        raise serializers.ValidationError({key: f"أدخل قيمة صالحة لحقل {labels[key]}."})
+
+        has_start = "start_date" in attrs
+        has_end = "end_date" in attrs
+        if has_start != has_end:
+            missing = "end_date" if has_start else "start_date"
+            message = (
+                "تاريخ النهاية مطلوب عند تحديد تاريخ البداية."
+                if has_start
+                else "تاريخ البداية مطلوب عند تحديد تاريخ النهاية."
+            )
+            raise serializers.ValidationError({missing: message})
+
+        if has_start and attrs["end_date"] < attrs["start_date"]:
+            raise serializers.ValidationError(
+                {"end_date": "تاريخ النهاية يجب أن يكون مساوياً لتاريخ البداية أو بعده."}
+            )
+        return attrs
 
 
 class GlucoseMeasurementWriteSerializer(serializers.Serializer):

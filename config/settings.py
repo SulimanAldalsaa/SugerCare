@@ -28,6 +28,8 @@ INSTALLED_APPS = [
     "apps.profile",
     "apps.glucose",
     "apps.dashboard",
+    "apps.analytics",
+    "apps.exports",
 ]
 
 REST_FRAMEWORK = {
@@ -161,5 +163,9 @@ LOGGING = {
         "apps.profile": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "apps.glucose": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "apps.dashboard": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "apps.analytics": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "apps.exports": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
+
+EXPORT_TEMP_DIR = os.getenv("EXPORT_TEMP_DIR", "").strip()

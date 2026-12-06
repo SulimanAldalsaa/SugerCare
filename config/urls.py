@@ -7,6 +7,8 @@ urlpatterns = [
     path("api/", include("apps.profile.urls")),
     path("api/", include("apps.glucose.urls")),
     path("api/", include("apps.dashboard.urls")),
+    path("api/", include("apps.analytics.urls")),
+    path("api/", include("apps.exports.urls")),
 ]
 
 if settings.DEBUG:

@@ -491,6 +491,126 @@ class GlucoseTests(TestCase):
         for sensitive in ("456.78", "mg/dL", "fasting", event_iso[:10]):
             self.assertNotIn(sensitive, joined_logs)
 
+    def test_history_filtering_date_context_validation_isolation_and_empty_state(self):
+        user_a, headers_a = self.create_patient("filter_a@example.org", time_zone="Asia/Hebron")
+        user_b, _ = self.create_patient("filter_b@example.org", time_zone="Asia/Hebron")
+        GlucosePreference.objects.create(account=user_a, preferred_unit=GlucoseUnit.MG_DL)
+
+        # User B record inside the same dates/context must never appear or leak.
+        BloodGlucoseMeasurement.objects.create(
+            account=user_b,
+            value=Decimal("180.00"),
+            entered_unit=GlucoseUnit.MG_DL,
+            context=MeasurementContext.FASTING,
+            event_time_utc=datetime(2026, 12, 5, 6, 0, tzinfo=dt_timezone.utc),
+        )
+
+        # Patient in Asia/Hebron (+02:00 in Dec):
+        # 2026-12-04 21:59:59Z -> 2026-12-04 23:59:59+02:00 (Dec 4 local).
+        before_dec5 = BloodGlucoseMeasurement.objects.create(
+            account=user_a,
+            value=Decimal("101.00"),
+            entered_unit=GlucoseUnit.MG_DL,
+            context=MeasurementContext.FASTING,
+            event_time_utc=datetime(2026, 12, 4, 21, 59, 59, tzinfo=dt_timezone.utc),
+        )
+        # 2026-12-04 22:00:00Z -> 2026-12-05 00:00:00+02:00 (Dec 5 local start).
+        dec5_fasting = BloodGlucoseMeasurement.objects.create(
+            account=user_a,
+            value=Decimal("102.00"),
+            entered_unit=GlucoseUnit.MG_DL,
+            context=MeasurementContext.FASTING,
+            event_time_utc=datetime(2026, 12, 4, 22, 0, 0, tzinfo=dt_timezone.utc),
+        )
+        dec5_before_meal = BloodGlucoseMeasurement.objects.create(
+            account=user_a,
+            value=Decimal("103.00"),
+            entered_unit=GlucoseUnit.MG_DL,
+            context=MeasurementContext.BEFORE_MEAL,
+            event_time_utc=datetime(2026, 12, 5, 11, 0, 0, tzinfo=dt_timezone.utc),
+        )
+        # 2026-12-05 21:59:59Z -> 2026-12-05 23:59:59+02:00 (Dec 5 local end).
+        dec5_late_fasting = BloodGlucoseMeasurement.objects.create(
+            account=user_a,
+            value=Decimal("104.00"),
+            entered_unit=GlucoseUnit.MG_DL,
+            context=MeasurementContext.FASTING,
+            event_time_utc=datetime(2026, 12, 5, 21, 59, 59, tzinfo=dt_timezone.utc),
+        )
+        # 2026-12-05 22:00:00Z -> 2026-12-06 00:00:00+02:00 (Dec 6 local).
+        dec6_after = BloodGlucoseMeasurement.objects.create(
+            account=user_a,
+            value=Decimal("105.00"),
+            entered_unit=GlucoseUnit.MG_DL,
+            context=MeasurementContext.AFTER_MEAL,
+            event_time_utc=datetime(2026, 12, 5, 22, 0, 0, tzinfo=dt_timezone.utc),
+        )
+
+        # Date range filter only (AC-076, BRL-078).
+        by_date = self.client.get("/api/glucose?start_date=2026-12-05&end_date=2026-12-05", headers=headers_a)
+        self.assertEqual(by_date.status_code, 200)
+        self.assertEqual(
+            [row["id"] for row in by_date.json()["results"]],
+            [dec5_late_fasting.pk, dec5_before_meal.pk, dec5_fasting.pk],
+        )
+        self.assertIsNone(by_date.json()["empty_state"])
+
+        # Context filter only (AC-078).
+        by_ctx = self.client.get("/api/glucose?context=fasting", headers=headers_a)
+        self.assertEqual(by_ctx.status_code, 200)
+        self.assertEqual(
+            [row["id"] for row in by_ctx.json()["results"]],
+            [dec5_late_fasting.pk, dec5_fasting.pk, before_dec5.pk],
+        )
+
+        # Combined date range and context filter with pagination (AC-136).
+        combined_p1 = self.client.get(
+            "/api/glucose?start_date=2026-12-05&end_date=2026-12-05&context=fasting&page=1&page_size=1",
+            headers=headers_a,
+        )
+        self.assertEqual(combined_p1.status_code, 200)
+        self.assertEqual(combined_p1.json()["count"], 2)
+        self.assertEqual([row["id"] for row in combined_p1.json()["results"]], [dec5_late_fasting.pk])
+        combined_p2 = self.client.get(
+            "/api/glucose?start_date=2026-12-05&end_date=2026-12-05&context=fasting&page=2&page_size=1",
+            headers=headers_a,
+        )
+        self.assertEqual(combined_p2.status_code, 200)
+        self.assertEqual([row["id"] for row in combined_p2.json()["results"]], [dec5_fasting.pk])
+
+        # Valid filter with no matching records shows descriptive Arabic empty state and no other patient data (AC-080, AC-081).
+        empty_match = self.client.get(
+            "/api/glucose?start_date=2026-12-05&end_date=2026-12-05&context=after-meal",
+            headers=headers_a,
+        )
+        self.assertEqual(empty_match.status_code, 200)
+        empty_data = empty_match.json()
+        self.assertEqual(empty_data["count"], 0)
+        self.assertEqual(empty_data["results"], [])
+        self.assertEqual(empty_data["empty_state"], "لا توجد قراءات مطابقة لمعايير التصفية المحددة.")
+        body_text = empty_match.content.decode("utf-8").lower()
+        for forbidden in ("normal", "abnormal", "safe", "dangerous", "diagnosis", "طبيعي", "خطر", "تشخيص"):
+            self.assertNotIn(forbidden, body_text)
+        self.assertNotIn(dec6_after.pk, [row["id"] for row in empty_data["results"]])
+
+        # Invalid date ranges, missing pair date, invalid context, and unsupported query attributes are rejected (AC-079).
+        for query, expected_field in (
+            ("start_date=2026-12-05&end_date=2026-12-04", "end_date"),
+            ("start_date=2026-12-05", "end_date"),
+            ("end_date=2026-12-05", "start_date"),
+            ("start_date=bad&end_date=2026-12-05", "start_date"),
+            ("start_date=&end_date=2026-12-05", "start_date"),
+            ("context=bedtime", "context"),
+            ("context=", "context"),
+            ("search=abc", "search"),
+            ("unit=mg/dL", "unit"),
+            (f"account_id={user_b.pk}", "account_id"),
+        ):
+            bad_resp = self.client.get(f"/api/glucose?{query}", headers=headers_a)
+            self.assertEqual(bad_resp.status_code, 400, msg=f"Accepted invalid query {query!r}")
+            self.assertEqual(bad_resp.json()["code"], "invalid_request")
+            self.assertEqual(bad_resp.json()["field"], expected_field)
+
     def test_openapi_schema_includes_glucose_endpoints(self):
         from drf_spectacular.generators import SchemaGenerator
 
@@ -498,6 +618,8 @@ class GlucoseTests(TestCase):
         paths = schema["paths"]
         self.assertIn("/api/glucose", paths)
         self.assertIn("get", paths["/api/glucose"])
+        glucose_get_params = {param["name"] for param in paths["/api/glucose"]["get"]["parameters"]}
+        self.assertEqual(glucose_get_params, {"start_date", "end_date", "context", "page", "page_size"})
         self.assertIn("post", paths["/api/glucose"])
         self.assertIn("/api/glucose/preferences", paths)
         self.assertIn("get", paths["/api/glucose/preferences"])

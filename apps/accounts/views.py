@@ -68,7 +68,9 @@ def api_exception_handler(exc, context):
             payload["field"] = field
         response.data = payload
         return response
-    if isinstance(exc, (DeliveryUnavailable, RateLimited, ResourceNotFound, ResourceConflict)):
+    if isinstance(exc, (DeliveryUnavailable, RateLimited, ResourceNotFound, ResourceConflict)) or getattr(
+        exc, "preserve_api_detail", False
+    ):
         raw_code = exc.get_codes()
         code = raw_code if isinstance(raw_code, str) else exc.default_code
         response.data = {"code": code, "message": str(exc.detail)}
