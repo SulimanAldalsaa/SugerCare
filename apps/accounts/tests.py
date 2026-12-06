@@ -425,7 +425,18 @@ class AccountTests(TestCase):
         )
         self.assertEqual(preflight.status_code, 204)
         self.assertEqual(preflight["Access-Control-Allow-Origin"], "https://app.sugarcare.example")
+        self.assertIn("DELETE", preflight["Access-Control-Allow-Methods"])
         self.assertNotIn("Access-Control-Allow-Credentials", preflight)
+
+        delete_preflight = self.client.options(
+            "/api/glucose/1",
+            headers={
+                "Origin": "https://app.sugarcare.example",
+                "Access-Control-Request-Method": "DELETE",
+            },
+        )
+        self.assertEqual(delete_preflight.status_code, 204)
+        self.assertIn("DELETE", delete_preflight["Access-Control-Allow-Methods"])
 
         untrusted = self.client.post(
             "/api/auth/resend-code",
