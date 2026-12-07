@@ -68,6 +68,8 @@
         "./dashboard:/app/dashboard",
         "./analytics:/app/analytics",
         "./exports:/app/exports",
+        "./docs:/app/docs",
+        "./tests:/app/tests",
         "./common.py:/app/common.py",
         "./config:/app/config"
       ],

@@ -1,0 +1,99 @@
+name: SugarCare CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: sugarcare
+          POSTGRES_USER: sugarcare
+          POSTGRES_PASSWORD: ci-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U sugarcare -d sugarcare"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      ACCOUNT_SIGNING_KEY: ci-signing-key-at-least-50-characters-long-1234567890
+      DB_NAME: sugarcare
+      DB_USER: sugarcare
+      DB_PASSWORD: ci-test-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      REDIS_URL: redis://127.0.0.1:6379/1
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run Django system and deploy checks
+        run: |
+          python manage.py check
+          DJANGO_SETTINGS_MODULE=config.production python manage.py check --deploy --fail-level WARNING
+
+      - name: Validate OpenAPI schema and check docs drift
+        run: |
+          python manage.py spectacular --fail-on-warn --validate --format openapi --file /tmp/schema.yaml
+          python manage.py spectacular --fail-on-warn --validate --format openapi-json --file /tmp/schema.json
+          diff -u --strip-trailing-cr docs/schema.yaml /tmp/schema.yaml
+          diff -u --strip-trailing-cr docs/schema.json /tmp/schema.json
+
+      - name: Apply migrations and run full test suite
+        run: |
+          python manage.py migrate --noinput
+          coverage run manage.py test --verbosity=2
+          coverage report
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      DB_NAME: sugarcare
+      DB_USER: sugarcare
+      DB_PASSWORD: ci-test-password
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configurations
+        run: |
+          cp .env.example .env
+          docker compose -f compose.json config --quiet
+          docker compose -f compose.prod.json config --quiet
+
+      - name: Build production Docker image
+        run: docker build -t sugarcare-backend:ci .
