@@ -16,6 +16,13 @@ DEBUG = os.getenv("DJANGO_DEBUG", "false").lower() == "true"
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",") if host.strip()]
 CORS_ALLOWED_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if origin.strip()]
 
+_proxy_ssl_header = os.getenv("DJANGO_SECURE_PROXY_SSL_HEADER", "").strip()
+if _proxy_ssl_header:
+    _parts = [part.strip() for part in _proxy_ssl_header.split(",")]
+    if len(_parts) != 2 or not all(_parts):
+        raise ImproperlyConfigured("DJANGO_SECURE_PROXY_SSL_HEADER must be formatted as 'HEADER_NAME,value'.")
+    SECURE_PROXY_SSL_HEADER = (_parts[0], _parts[1])
+
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
