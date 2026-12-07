@@ -1,0 +1,136 @@
+{
+  "name": "sugarcare",
+  "services": {
+    "db": {
+      "image": "postgres:17",
+      "restart": "unless-stopped",
+      "environment": {
+        "POSTGRES_DB": "${DB_NAME:?DB_NAME is required}",
+        "POSTGRES_USER": "${DB_USER:?DB_USER is required}",
+        "POSTGRES_PASSWORD": "${DB_PASSWORD:?DB_PASSWORD is required}"
+      },
+      "volumes": [
+        "postgres_data:/var/lib/postgresql/data"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""
+        ],
+        "interval": "5s",
+        "timeout": "5s",
+        "retries": 20
+      }
+    },
+    "redis": {
+      "image": "redis:8-alpine",
+      "restart": "unless-stopped",
+      "command": [
+        "redis-server",
+        "--appendonly",
+        "yes"
+      ],
+      "volumes": [
+        "redis_data:/data"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "redis-cli",
+          "ping"
+        ],
+        "interval": "5s",
+        "timeout": "5s",
+        "retries": 20
+      }
+    },
+    "web": {
+      "build": ".",
+      "restart": "unless-stopped",
+      "env_file": ".env",
+      "environment": {
+        "DJANGO_SETTINGS_MODULE": "config.production",
+        "DB_HOST": "db",
+        "DB_PORT": "5432",
+        "REDIS_URL": "redis://redis:6379/1",
+        "DJANGO_DEBUG": "false",
+        "DJANGO_SECURE_PROXY_SSL_HEADER": "${DJANGO_SECURE_PROXY_SSL_HEADER:-HTTP_X_FORWARDED_PROTO,https}",
+        "TRUSTED_PROXY_COUNT": "${TRUSTED_PROXY_COUNT:-1}",
+        "EXPORT_TEMP_DIR": "/app/exports_tmp"
+      },
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy"
+        },
+        "redis": {
+          "condition": "service_healthy"
+        }
+      },
+      "ports": [
+        "127.0.0.1:8000:8000"
+      ],
+      "volumes": [
+        "exports_data:/app/exports_tmp"
+      ],
+      "command": [
+        "sh",
+        "-c",
+        "python manage.py check --deploy && python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers $${GUNICORN_WORKERS:-2} --threads $${GUNICORN_THREADS:-4} --timeout $${GUNICORN_TIMEOUT:-60} --access-logfile - --error-logfile -"
+      ]
+    },
+    "cleanup": {
+      "build": ".",
+      "restart": "unless-stopped",
+      "env_file": ".env",
+      "environment": {
+        "DJANGO_SETTINGS_MODULE": "config.production",
+        "DB_HOST": "db",
+        "DB_PORT": "5432",
+        "REDIS_URL": "redis://redis:6379/1",
+        "DJANGO_DEBUG": "false",
+        "DJANGO_SECURE_PROXY_SSL_HEADER": "${DJANGO_SECURE_PROXY_SSL_HEADER:-HTTP_X_FORWARDED_PROTO,https}",
+        "TRUSTED_PROXY_COUNT": "${TRUSTED_PROXY_COUNT:-1}",
+        "EXPORT_TEMP_DIR": "/app/exports_tmp"
+      },
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy"
+        },
+        "redis": {
+          "condition": "service_healthy"
+        }
+      },
+      "volumes": [
+        "exports_data:/app/exports_tmp"
+      ],
+      "healthcheck": {
+        "disable": true
+      },
+      "command": [
+        "sh",
+        "-c",
+        "trap 'exit 0' TERM INT; while true; do python manage.py cleanup_exports && python manage.py cleanup_accounts; sleep 900 & wait $$!; done"
+      ]
+    },
+    "cloudflared": {
+      "image": "cloudflare/cloudflared:latest",
+      "restart": "unless-stopped",
+      "depends_on": {
+        "web": {
+          "condition": "service_healthy"
+        }
+      },
+      "command": [
+        "tunnel",
+        "--no-autoupdate",
+        "--url",
+        "http://web:8000"
+      ]
+    }
+  },
+  "volumes": {
+    "postgres_data": {},
+    "redis_data": {},
+    "exports_data": {}
+  }
+}

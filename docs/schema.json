@@ -1,0 +1,2232 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "SugarCare API",
+        "version": "1.0.0",
+        "description": "Personal diabetes self-monitoring REST API for SugarCare (accounts, health profile, blood glucose tracking, dashboard, descriptive analytics, and protected CSV exports)."
+    },
+    "paths": {
+        "/api/account": {
+            "get": {
+                "operationId": "account_retrieve",
+                "tags": [
+                    "account"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AccountDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/account/deletion/request": {
+            "post": {
+                "operationId": "account_deletion_request_create",
+                "tags": [
+                    "account"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RequestDeletion"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/account/deletion/verify": {
+            "post": {
+                "operationId": "account_deletion_verify_create",
+                "tags": [
+                    "account"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AccountDelete"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/account/email/change": {
+            "post": {
+                "operationId": "account_email_change_create",
+                "tags": [
+                    "account"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangeEmail"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/account/email/verify": {
+            "post": {
+                "operationId": "account_email_verify_create",
+                "tags": [
+                    "account"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConfirmEmail"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/account/password/change": {
+            "post": {
+                "operationId": "account_password_change_create",
+                "tags": [
+                    "account"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangePassword"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/account/preferences": {
+            "patch": {
+                "operationId": "account_preferences_partial_update",
+                "tags": [
+                    "account"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedPreferences"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/analytics": {
+            "get": {
+                "operationId": "analytics_retrieve",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "end_date",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "query",
+                        "name": "start_date",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "analytics"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnalyticsResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/login": {
+            "post": {
+                "operationId": "auth_login_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Login"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenPair"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "operationId": "auth_logout_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Logout"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/password/forgot": {
+            "post": {
+                "operationId": "auth_password_forgot_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Email"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/password/reset": {
+            "post": {
+                "operationId": "auth_password_reset_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResetPassword"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/password/verify-otp": {
+            "post": {
+                "operationId": "auth_password_verify_otp_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResetCode"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResetToken"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/refresh": {
+            "post": {
+                "operationId": "auth_refresh_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RefreshToken"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenRefreshResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/register": {
+            "post": {
+                "operationId": "auth_register_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Registration"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/resend-code": {
+            "post": {
+                "operationId": "auth_resend_code_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Email"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "202": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/verify-email": {
+            "post": {
+                "operationId": "auth_verify_email_create",
+                "tags": [
+                    "auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/VerifyEmail"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Message"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/dashboard": {
+            "get": {
+                "operationId": "dashboard_retrieve",
+                "tags": [
+                    "dashboard"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DashboardResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/exports/{export_id}/download": {
+            "get": {
+                "operationId": "exports_glucose_csv_download",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "export_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "معرّف ملف التصدير المؤقت",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "exports"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "text/csv": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/exports/glucose-csv": {
+            "post": {
+                "operationId": "exports_glucose_csv_create",
+                "tags": [
+                    "exports"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExportCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExportCreateResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExportCreateResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/glucose": {
+            "get": {
+                "operationId": "glucose_list",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "context",
+                        "schema": {
+                            "enum": [
+                                "fasting",
+                                "before-meal",
+                                "after-meal"
+                            ],
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "description": "* `fasting` - صائم\n* `before-meal` - قبل الوجبة\n* `after-meal` - بعد الوجبة"
+                    },
+                    {
+                        "in": "query",
+                        "name": "end_date",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "page_size",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "start_date",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "tags": [
+                    "glucose"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucosePaginatedList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "glucose_create",
+                "tags": [
+                    "glucose"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GlucoseMeasurementWrite"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucoseMeasurementResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/glucose/{id}": {
+            "get": {
+                "operationId": "glucose_retrieve",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "glucose"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucoseMeasurementResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "glucose_partial_update",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "glucose"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedGlucoseMeasurementWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucoseMeasurementResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "glucose_destroy",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "glucose"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucoseMessage"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/glucose/preferences": {
+            "get": {
+                "operationId": "glucose_preferences_retrieve",
+                "tags": [
+                    "glucose"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucosePreferenceRead"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "glucose_preferences_partial_update",
+                "tags": [
+                    "glucose"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedGlucosePreference"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GlucosePreferenceRead"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/profile": {
+            "get": {
+                "operationId": "profile_retrieve",
+                "tags": [
+                    "profile"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "profile_create",
+                "tags": [
+                    "profile"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProfileWrite"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "profile_partial_update",
+                "tags": [
+                    "profile"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedProfileWrite"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProfileDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "AccountDelete": {
+                "type": "object",
+                "properties": {
+                    "otp": {
+                        "type": "string",
+                        "pattern": "^[0-9]{6}$"
+                    }
+                },
+                "required": [
+                    "otp"
+                ]
+            },
+            "AccountDetail": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "readOnly": true
+                    },
+                    "time_zone": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "email",
+                    "message",
+                    "time_zone"
+                ]
+            },
+            "AnalyticsChart": {
+                "type": "object",
+                "properties": {
+                    "x_axis_label": {
+                        "type": "string"
+                    },
+                    "y_axis_label": {
+                        "type": "string"
+                    },
+                    "unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "text_summary": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "points": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GlucoseMeasurementDetail"
+                        }
+                    }
+                },
+                "required": [
+                    "points",
+                    "text_summary",
+                    "unit",
+                    "x_axis_label",
+                    "y_axis_label"
+                ]
+            },
+            "AnalyticsContextComparison": {
+                "type": "object",
+                "properties": {
+                    "context": {
+                        "$ref": "#/components/schemas/ContextEnum"
+                    },
+                    "context_label": {
+                        "type": "string"
+                    },
+                    "count": {
+                        "type": "integer"
+                    },
+                    "unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "mean_value": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "has_data": {
+                        "type": "boolean"
+                    },
+                    "empty_message": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "context",
+                    "context_label",
+                    "count",
+                    "empty_message",
+                    "has_data",
+                    "mean_value",
+                    "unit"
+                ]
+            },
+            "AnalyticsPeriodAverage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "mean_value": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "count",
+                    "mean_value",
+                    "unit"
+                ]
+            },
+            "AnalyticsResponse": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "time_zone": {
+                        "type": "string"
+                    },
+                    "preferred_unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "empty_state": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "total_readings": {
+                        "type": "integer"
+                    },
+                    "period_average": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AnalyticsPeriodAverage"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "context_comparisons": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AnalyticsContextComparison"
+                        },
+                        "nullable": true
+                    },
+                    "chart": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AnalyticsChart"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "chart",
+                    "context_comparisons",
+                    "empty_state",
+                    "end_date",
+                    "message",
+                    "period_average",
+                    "preferred_unit",
+                    "start_date",
+                    "time_zone",
+                    "total_readings"
+                ]
+            },
+            "BlankEnum": {
+                "enum": [
+                    ""
+                ]
+            },
+            "ChangeEmail": {
+                "type": "object",
+                "properties": {
+                    "new_email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    }
+                },
+                "required": [
+                    "new_email"
+                ]
+            },
+            "ChangePassword": {
+                "type": "object",
+                "properties": {
+                    "current_password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 1024
+                    },
+                    "new_password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 1024
+                    }
+                },
+                "required": [
+                    "current_password",
+                    "new_password"
+                ]
+            },
+            "ConfirmEmail": {
+                "type": "object",
+                "properties": {
+                    "new_email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    },
+                    "otp": {
+                        "type": "string",
+                        "pattern": "^[0-9]{6}$"
+                    }
+                },
+                "required": [
+                    "new_email",
+                    "otp"
+                ]
+            },
+            "ContextEnum": {
+                "enum": [
+                    "fasting",
+                    "before-meal",
+                    "after-meal"
+                ],
+                "type": "string",
+                "description": "* `fasting` - صائم\n* `before-meal` - قبل الوجبة\n* `after-meal` - بعد الوجبة"
+            },
+            "DashboardResponse": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "preferred_unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "empty_state": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "recent_readings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GlucoseMeasurementDetail"
+                        }
+                    },
+                    "summary": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/DashboardSummary"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "empty_state",
+                    "message",
+                    "preferred_unit",
+                    "recent_readings",
+                    "summary"
+                ]
+            },
+            "DashboardSummary": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "latest_reading": {
+                        "$ref": "#/components/schemas/GlucoseMeasurementDetail"
+                    },
+                    "mean_value": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "trend": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GlucoseMeasurementDetail"
+                        },
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "count",
+                    "latest_reading",
+                    "mean_value",
+                    "trend",
+                    "unit"
+                ]
+            },
+            "DiabetesTypeEnum": {
+                "enum": [
+                    "type_1",
+                    "type_2",
+                    "gestational",
+                    "unspecified"
+                ],
+                "type": "string",
+                "description": "* `type_1` - النوع الأول\n* `type_2` - النوع الثاني\n* `gestational` - سكري الحمل\n* `unspecified` - غير محدد"
+            },
+            "Email": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    }
+                },
+                "required": [
+                    "email"
+                ]
+            },
+            "ExportCreate": {
+                "type": "object",
+                "description": "Input validation for FR-115–FR-117 CSV export requests (local dates up to 12 months).",
+                "properties": {
+                    "start_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "end_date",
+                    "start_date"
+                ]
+            },
+            "ExportCreateResponse": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "exported": {
+                        "type": "boolean"
+                    },
+                    "empty_state": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "start_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "end_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "preferred_unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "record_count": {
+                        "type": "integer"
+                    },
+                    "export_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "download_url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "file_name": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "expires_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "download_url",
+                    "empty_state",
+                    "end_date",
+                    "expires_at",
+                    "export_id",
+                    "exported",
+                    "file_name",
+                    "message",
+                    "preferred_unit",
+                    "record_count",
+                    "start_date"
+                ]
+            },
+            "GlucoseMeasurementDetail": {
+                "type": "object",
+                "description": "Read representation preserving entered values while presenting display unit and local time.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "value": {
+                        "type": "string",
+                        "description": "Return the original stored glucose measurement value as a decimal string.",
+                        "readOnly": true
+                    },
+                    "entered_unit": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "display_value": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "display_unit": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true
+                    },
+                    "context": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ContextEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "context_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "event_time_utc": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "event_time_local": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "time_zone": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "context",
+                    "context_label",
+                    "display_unit",
+                    "display_value",
+                    "entered_unit",
+                    "event_time_local",
+                    "event_time_utc",
+                    "id",
+                    "time_zone",
+                    "value"
+                ]
+            },
+            "GlucoseMeasurementResponse": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "measurement": {
+                        "$ref": "#/components/schemas/GlucoseMeasurementDetail"
+                    }
+                },
+                "required": [
+                    "measurement",
+                    "message"
+                ]
+            },
+            "GlucoseMeasurementWrite": {
+                "type": "object",
+                "description": "Create/update serializer for glucose readings with strict validation and DST resolution.",
+                "properties": {
+                    "value": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,4}(?:\\.\\d{0,2})?$"
+                    },
+                    "entered_unit": {
+                        "$ref": "#/components/schemas/GlucoseUnitEnum"
+                    },
+                    "context": {
+                        "$ref": "#/components/schemas/ContextEnum"
+                    },
+                    "event_time": {
+                        "type": "string",
+                        "writeOnly": true
+                    },
+                    "utc_offset": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "nullable": true
+                    },
+                    "fold": {
+                        "type": "integer",
+                        "writeOnly": true,
+                        "nullable": true
+                    },
+                    "confirm_duplicate": {
+                        "type": "boolean",
+                        "writeOnly": true,
+                        "default": false
+                    }
+                },
+                "required": [
+                    "context",
+                    "entered_unit",
+                    "event_time",
+                    "value"
+                ]
+            },
+            "GlucoseMessage": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "message"
+                ]
+            },
+            "GlucosePaginatedList": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "preferred_unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "empty_state": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "count": {
+                        "type": "integer"
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GlucoseMeasurementDetail"
+                        }
+                    }
+                },
+                "required": [
+                    "count",
+                    "empty_state",
+                    "message",
+                    "next",
+                    "preferred_unit",
+                    "previous",
+                    "results"
+                ]
+            },
+            "GlucosePreferenceRead": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "preferred_unit": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/GlucoseUnitEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "message",
+                    "preferred_unit"
+                ]
+            },
+            "GlucoseUnitEnum": {
+                "enum": [
+                    "mg/dL",
+                    "mmol/L"
+                ],
+                "type": "string",
+                "description": "* `mg/dL` - mg/dL\n* `mmol/L` - mmol/L"
+            },
+            "Login": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "nullable": true
+                    },
+                    "time_zone": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "email"
+                ]
+            },
+            "Logout": {
+                "type": "object",
+                "properties": {
+                    "refresh": {
+                        "type": "string",
+                        "writeOnly": true
+                    }
+                },
+                "required": [
+                    "refresh"
+                ]
+            },
+            "Message": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "message"
+                ]
+            },
+            "NullEnum": {
+                "enum": [
+                    null
+                ]
+            },
+            "PatchedGlucoseMeasurementWrite": {
+                "type": "object",
+                "description": "Create/update serializer for glucose readings with strict validation and DST resolution.",
+                "properties": {
+                    "value": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,4}(?:\\.\\d{0,2})?$"
+                    },
+                    "entered_unit": {
+                        "$ref": "#/components/schemas/GlucoseUnitEnum"
+                    },
+                    "context": {
+                        "$ref": "#/components/schemas/ContextEnum"
+                    },
+                    "event_time": {
+                        "type": "string",
+                        "writeOnly": true
+                    },
+                    "utc_offset": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "nullable": true
+                    },
+                    "fold": {
+                        "type": "integer",
+                        "writeOnly": true,
+                        "nullable": true
+                    },
+                    "confirm_duplicate": {
+                        "type": "boolean",
+                        "writeOnly": true,
+                        "default": false
+                    }
+                }
+            },
+            "PatchedGlucosePreference": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "preferred_unit": {
+                        "$ref": "#/components/schemas/GlucoseUnitEnum"
+                    }
+                }
+            },
+            "PatchedPreferences": {
+                "type": "object",
+                "properties": {
+                    "time_zone": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PatchedProfileWrite": {
+                "type": "object",
+                "description": "Strict create/update serializer enforcing SRS profile fields and bounds.",
+                "properties": {
+                    "diabetes_type": {
+                        "$ref": "#/components/schemas/DiabetesTypeEnum"
+                    },
+                    "diagnosis_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "date_of_birth": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "sex": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/SexEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "height_cm": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "weight_kg": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "health_notes": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 5000
+                    }
+                }
+            },
+            "ProfileDetail": {
+                "type": "object",
+                "description": "Read representation for a patient's health profile.",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "diabetes_type": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/DiabetesTypeEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "diagnosis_date": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true
+                    },
+                    "date_of_birth": {
+                        "type": "string",
+                        "format": "date",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "sex": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SexEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "height_cm": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "weight_kg": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "health_notes": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "date_of_birth",
+                    "diabetes_type",
+                    "diagnosis_date",
+                    "health_notes",
+                    "height_cm",
+                    "message",
+                    "sex",
+                    "weight_kg"
+                ]
+            },
+            "ProfileWrite": {
+                "type": "object",
+                "description": "Strict create/update serializer enforcing SRS profile fields and bounds.",
+                "properties": {
+                    "diabetes_type": {
+                        "$ref": "#/components/schemas/DiabetesTypeEnum"
+                    },
+                    "diagnosis_date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "date_of_birth": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
+                    },
+                    "sex": {
+                        "nullable": true,
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/SexEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/NullEnum"
+                            }
+                        ]
+                    },
+                    "height_cm": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "weight_kg": {
+                        "type": "string",
+                        "format": "decimal",
+                        "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+                        "nullable": true
+                    },
+                    "health_notes": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 5000
+                    }
+                },
+                "required": [
+                    "diabetes_type",
+                    "diagnosis_date"
+                ]
+            },
+            "RefreshToken": {
+                "type": "object",
+                "properties": {
+                    "refresh": {
+                        "type": "string"
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "refresh"
+                ]
+            },
+            "Registration": {
+                "type": "object",
+                "properties": {
+                    "time_zone": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 1024
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    }
+                },
+                "required": [
+                    "email",
+                    "password"
+                ]
+            },
+            "RequestDeletion": {
+                "type": "object",
+                "properties": {
+                    "confirm": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "confirm"
+                ]
+            },
+            "ResetCode": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    },
+                    "otp": {
+                        "type": "string",
+                        "pattern": "^[0-9]{6}$"
+                    }
+                },
+                "required": [
+                    "email",
+                    "otp"
+                ]
+            },
+            "ResetPassword": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    },
+                    "reset_token": {
+                        "type": "string",
+                        "maxLength": 256
+                    },
+                    "new_password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "maxLength": 1024
+                    }
+                },
+                "required": [
+                    "email",
+                    "new_password",
+                    "reset_token"
+                ]
+            },
+            "ResetToken": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "reset_token": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "message",
+                    "reset_token"
+                ]
+            },
+            "SexEnum": {
+                "enum": [
+                    "male",
+                    "female"
+                ],
+                "type": "string",
+                "description": "* `male` - ذكر\n* `female` - أنثى"
+            },
+            "TokenPair": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "refresh": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "message",
+                    "refresh"
+                ]
+            },
+            "TokenRefreshResponse": {
+                "type": "object",
+                "properties": {
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "refresh": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "refresh"
+                ]
+            },
+            "VerifyEmail": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                    },
+                    "otp": {
+                        "type": "string",
+                        "pattern": "^[0-9]{6}$"
+                    }
+                },
+                "required": [
+                    "email",
+                    "otp"
+                ]
+            }
+        },
+        "securitySchemes": {
+            "jwtAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "auth",
+            "description": "Registration, OTP verification, JWT authentication, and password recovery."
+        },
+        {
+            "name": "account",
+            "description": "Authenticated patient account details, preferences, email/password changes, and deletion."
+        },
+        {
+            "name": "profile",
+            "description": "Owner-isolated patient health profile management."
+        },
+        {
+            "name": "glucose",
+            "description": "Blood glucose measurements, history filtering, and preferred display-unit settings."
+        },
+        {
+            "name": "dashboard",
+            "description": "Dashboard summary with recent readings, mean, and trend."
+        },
+        {
+            "name": "analytics",
+            "description": "Descriptive line-chart series, period average, and context comparisons."
+        },
+        {
+            "name": "exports",
+            "description": "Time-limited protected CSV export generation and download."
+        }
+    ]
+}

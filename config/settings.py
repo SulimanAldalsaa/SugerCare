@@ -1,5 +1,4 @@
 import os
-import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -24,12 +23,12 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
-    "apps.accounts",
-    "apps.profile",
-    "apps.glucose",
-    "apps.dashboard",
-    "apps.analytics",
-    "apps.exports",
+    "accounts",
+    "profile",
+    "glucose",
+    "dashboard",
+    "analytics",
+    "exports",
 ]
 
 REST_FRAMEWORK = {
@@ -40,9 +39,9 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ),
     "DEFAULT_THROTTLE_CLASSES": (
-        "apps.accounts.throttling.HashedAnonRateThrottle",
-        "apps.accounts.throttling.PatientUserRateThrottle",
-        "apps.accounts.throttling.HashedScopedRateThrottle",
+        "accounts.throttling.HashedAnonRateThrottle",
+        "accounts.throttling.PatientUserRateThrottle",
+        "accounts.throttling.HashedScopedRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",
@@ -66,17 +65,34 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.JSONParser",
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "EXCEPTION_HANDLER": "apps.accounts.views.api_exception_handler",
+    "EXCEPTION_HANDLER": "accounts.views.api_exception_handler",
     "NUM_PROXIES": int(os.getenv("TRUSTED_PROXY_COUNT", "0")),
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "SugarCare Accounts API",
-    "DESCRIPTION": "Authentication and patient account management API for SugarCare.",
+    "TITLE": "SugarCare API",
+    "DESCRIPTION": "Personal diabetes self-monitoring REST API for SugarCare (accounts, health profile, blood glucose tracking, dashboard, descriptive analytics, and protected CSV exports).",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "SCHEMA_PATH_PREFIX": r"/api/",
+    "TAGS": [
+        {"name": "auth", "description": "Registration, OTP verification, JWT authentication, and password recovery."},
+        {"name": "account", "description": "Authenticated patient account details, preferences, email/password changes, and deletion."},
+        {"name": "profile", "description": "Owner-isolated patient health profile management."},
+        {"name": "glucose", "description": "Blood glucose measurements, history filtering, and preferred display-unit settings."},
+        {"name": "dashboard", "description": "Dashboard summary with recent readings, mean, and trend."},
+        {"name": "analytics", "description": "Descriptive line-chart series, period average, and context comparisons."},
+        {"name": "exports", "description": "Time-limited protected CSV export generation and download."},
+    ],
     "ENUM_NAME_OVERRIDES": {
-        "GlucoseUnitEnum": "apps.glucose.models.GlucoseUnit.choices",
+        "GlucoseUnitEnum": "glucose.models.GlucoseUnit.choices",
+    },
+    "SWAGGER_UI_SETTINGS": {
+        "deepLinking": True,
+        "persistAuthorization": True,
+        "displayRequestDuration": True,
+        "filter": True,
+        "docExpansion": "list",
     },
 }
 
@@ -86,15 +102,15 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "CHECK_REVOKE_TOKEN": True,
-    "USER_AUTHENTICATION_RULE": "apps.accounts.models.is_patient_active",
+    "USER_AUTHENTICATION_RULE": "accounts.models.is_patient_active",
     "USER_ID_CLAIM": "sub",
 }
 
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
 
 MIDDLEWARE = [
-    "apps.accounts.middleware.cors_middleware",
-    "apps.accounts.middleware.json_api_errors",
+    "accounts.middleware.cors_middleware",
+    "accounts.middleware.json_api_errors",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -103,34 +119,33 @@ MIDDLEWARE = [
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
-if "test" in sys.argv and os.getenv("DJANGO_TEST_DB", "").lower() == "sqlite":
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
-else:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ["DB_NAME"],
-            "USER": os.environ["DB_USER"],
-            "PASSWORD": os.environ["DB_PASSWORD"],
-            "HOST": os.environ["DB_HOST"],
-            "PORT": os.environ["DB_PORT"],
-            "CONN_MAX_AGE": 60,
-            "CONN_HEALTH_CHECKS": True,
-        }
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ["DB_NAME"],
+        "USER": os.environ["DB_USER"],
+        "PASSWORD": os.environ["DB_PASSWORD"],
+        "HOST": os.environ["DB_HOST"],
+        "PORT": os.environ["DB_PORT"],
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
     }
+}
+_db_sslmode = os.getenv("DB_SSLMODE", "").strip()
+if _db_sslmode:
+    DATABASES["default"]["OPTIONS"] = {"sslmode": _db_sslmode}
 
-REDIS_URL = os.getenv("REDIS_URL", "").strip()
-if "test" in sys.argv or not REDIS_URL:
-    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-else:
-    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
+REDIS_URL = os.environ["REDIS_URL"].strip()
+if not REDIS_URL:
+    raise ImproperlyConfigured("REDIS_URL must be configured.")
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
-    {"NAME": "apps.accounts.models.AccountPasswordValidator"},
+    {"NAME": "accounts.models.AccountPasswordValidator"},
 ]
 
 LANGUAGE_CODE = "ar"
@@ -159,12 +174,12 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
     "loggers": {
         "django": {"handlers": ["console"], "level": "WARNING"},
-        "apps.accounts": {"handlers": ["console"], "level": "INFO", "propagate": False},
-        "apps.profile": {"handlers": ["console"], "level": "INFO", "propagate": False},
-        "apps.glucose": {"handlers": ["console"], "level": "INFO", "propagate": False},
-        "apps.dashboard": {"handlers": ["console"], "level": "INFO", "propagate": False},
-        "apps.analytics": {"handlers": ["console"], "level": "INFO", "propagate": False},
-        "apps.exports": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "accounts": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "profile": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "glucose": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "dashboard": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "analytics": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "exports": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
 

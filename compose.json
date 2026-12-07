@@ -41,6 +41,7 @@
       "build": ".",
       "env_file": ".env",
       "environment": {
+        "DJANGO_SETTINGS_MODULE": "config.settings",
         "DB_HOST": "db",
         "DB_PORT": "5432",
         "REDIS_URL": "redis://redis:6379/1",
@@ -59,7 +60,13 @@
         "127.0.0.1:8000:8000"
       ],
       "volumes": [
-        "./apps:/app/apps",
+        "./accounts:/app/accounts",
+        "./profile:/app/profile",
+        "./glucose:/app/glucose",
+        "./dashboard:/app/dashboard",
+        "./analytics:/app/analytics",
+        "./exports:/app/exports",
+        "./common.py:/app/common.py",
         "./config:/app/config"
       ],
       "command": [
